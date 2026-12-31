@@ -1,0 +1,30 @@
+plugins {
+    id 'fabric-loom' version '1.8.13'
+    id 'java'
+}
+
+// Les propriétés à la racine restent la seule source des versions du projet.
+def config = new Properties()
+rootProject.file('../../gradle.properties').withInputStream { config.load(it) }
+version = "${config.mod_version}+${config.minecraft_version}-fabric"
+group = 'dev.aude'
+base { archivesName = config.mod_id }
+java { toolchain.languageVersion = JavaLanguageVersion.of(17) }
+
+repositories { mavenCentral() }
+dependencies {
+    minecraft "com.mojang:minecraft:${config.minecraft_version}"
+    mappings loom.officialMojangMappings()
+    modImplementation "net.fabricmc:fabric-loader:${config.fabric_loader_version}"
+}
+
+// Fabric compile le moteur partagé et son intégration uniquement.
+sourceSets.main {
+    java.srcDirs = ['../../src/main/java', '../../src/fabric/java']
+    resources.srcDirs = ['../../src/main/resources', '../../src/fabric/resources']
+}
+processResources {
+    inputs.property 'version', config.mod_version
+    filesMatching('fabric.mod.json') { expand(version: config.mod_version) }
+}
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }

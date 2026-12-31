@@ -1,0 +1,38 @@
+plugins {
+    id 'java'
+    id 'net.minecraftforge.gradle' version '[6.0,6.2)'
+}
+
+def config = new Properties()
+rootProject.file('../../gradle.properties').withInputStream { config.load(it) }
+version = "${config.mod_version}+${config.minecraft_version}-forge"
+group = 'dev.aude'
+base { archivesName = config.mod_id }
+java { toolchain.languageVersion = JavaLanguageVersion.of(17) }
+
+// Les noms officiels permettent de garder le code partagé lisible.
+minecraft {
+    mappings channel: 'official', version: config.minecraft_version
+    runs {
+        client {
+            workingDirectory project.file('run')
+            mods { aude { source sourceSets.main } }
+        }
+    }
+}
+repositories { mavenCentral() }
+dependencies {
+    minecraft "net.minecraftforge:forge:${config.minecraft_version}-${config.forge_version}"
+}
+
+// Forge ne charge aucune classe spécifique à Fabric ou NeoForge.
+sourceSets.main {
+    java.srcDirs = ['../../src/main/java', '../../src/forge/java']
+    resources.srcDirs = ['../../src/main/resources', '../../src/forge/resources']
+}
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+jar {
+    // Forge lit cette version dans le manifeste du JAR.
+    manifest.attributes('Implementation-Version': project.version)
+}
+jar.finalizedBy('reobfJar')

@@ -1,0 +1,17 @@
+plugins {
+    id 'base'
+}
+
+// Les compilations sont séparées pour éviter de mélanger les outils des chargeurs.
+['fabric', 'forge'].each { loader ->
+    tasks.register("build${loader.capitalize()}", GradleBuild) {
+        group = 'build'
+        description = "Compile le mod pour ${loader}."
+        dir = file("loaders/${loader}")
+        tasks = ['build']
+    }
+}
+
+tasks.named('build') {
+    dependsOn 'buildFabric', 'buildForge'
+}
