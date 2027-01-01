@@ -1,0 +1,10 @@
+plugins { id 'java-library' }
+
+base { archivesName = 'terrain' }
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(21)
+    withSourcesJar()
+}
+
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }

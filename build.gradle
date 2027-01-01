@@ -1,5 +1,11 @@
 plugins { id 'base' }
 
+tasks.register('buildCore', GradleBuild) {
+    group = 'build'
+    dir = file('core')
+    tasks = [':terrain:build']
+}
+
 // Fabric utilise son propre wrapper pour la version de Loom requise par Sodium.
 def windows = System.getProperty('os.name').toLowerCase().contains('windows')
 ['build': 'buildFabric', 'runClient': 'runFabric'].each { action, taskName ->
@@ -21,4 +27,66 @@ def windows = System.getProperty('os.name').toLowerCase().contains('windows')
         tasks = ['runClient']
     }
 }
-tasks.named('build') { dependsOn 'buildFabric', 'buildForge', 'buildNeoForge' }
+
+// Only versions with loader projects and source adapters in this dev checkout
+// belong here. Adding a worktree branch alone does not make it buildable here.
+def integratedMinecraftVersions = [
+    '1.21.1': [
+        Fabric: [build: 'buildFabric', run: 'runFabric'],
+        Forge: [build: 'buildForge', run: 'runForge'],
+        NeoForge: [build: 'buildNeoForge', run: 'runNeoForge']
+    ]
+]
+
+def allVersionBuildTasks = []
+integratedMinecraftVersions.each { minecraftVersion, loaders ->
+    def versionSuffix = minecraftVersion.replace('.', '_')
+    def versionBuildTask = "build${versionSuffix}"
+    def versionRunTask = "run${versionSuffix}"
+
+    tasks.register(versionBuildTask) {
+        group = 'build'
+        description = "Build Minecraft ${minecraftVersion} with every configured loader."
+        dependsOn loaders.values().collect { it.build }
+    }
+    tasks.register(versionRunTask) {
+        group = 'application'
+        description = "Run a development client for Minecraft ${minecraftVersion}."
+        dependsOn loaders.values().collect { it.run }
+    }
+
+    loaders.each { loader, targets ->
+        tasks.register("${versionBuildTask}${loader}") {
+            group = 'build'
+            description = "Build Minecraft ${minecraftVersion} for ${loader} only."
+            dependsOn targets.build
+        }
+        tasks.register("${versionRunTask}${loader}") {
+            group = 'application'
+            description = "Run the Minecraft ${minecraftVersion} ${loader} development client."
+            dependsOn targets.run
+        }
+    }
+
+    allVersionBuildTasks << versionBuildTask
+}
+
+// Keep the earlier task names as aliases for existing workflows.
+tasks.register('buildMc1_21_1') { group = 'build'; dependsOn 'build1_21_1' }
+tasks.register('buildMc1_21_1Fabric') { group = 'build'; dependsOn 'build1_21_1Fabric' }
+tasks.register('buildMc1_21_1Forge') { group = 'build'; dependsOn 'build1_21_1Forge' }
+tasks.register('buildMc1_21_1NeoForge') { group = 'build'; dependsOn 'build1_21_1NeoForge' }
+tasks.register('runMc1_21_1') { group = 'application'; dependsOn 'run1_21_1' }
+tasks.register('runMc1_21_1Fabric') { group = 'application'; dependsOn 'run1_21_1Fabric' }
+tasks.register('runMc1_21_1Forge') { group = 'application'; dependsOn 'run1_21_1Forge' }
+tasks.register('runMc1_21_1NeoForge') { group = 'application'; dependsOn 'run1_21_1NeoForge' }
+
+tasks.named('build') {
+    dependsOn 'buildCore'
+    dependsOn allVersionBuildTasks
+}
+tasks.register('buildAll') {
+    group = 'build'
+    description = 'Build Core and every Minecraft version configured in this checkout.'
+    dependsOn 'build'
+}

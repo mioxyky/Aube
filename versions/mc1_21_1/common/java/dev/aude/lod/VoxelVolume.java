@@ -12,6 +12,7 @@ import java.util.zip.InflaterInputStream;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
+import dev.aude.core.terrain.MipPyramid;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.state.BlockState;
@@ -29,35 +30,9 @@ final class VoxelVolume {
         final boolean full;
         Section(int y, int[] palette, byte[] blocks) {
             this.y = y; this.palette = palette;
-            boolean allOccupied = true;
-            for (byte block : blocks) if (block == 0) { allOccupied = false; break; }
-            full = allOccupied;
-            mip = new byte[5][];
-            boolean uniform = true;
-            for (int i = 1; i < blocks.length; i++) if (blocks[i] != blocks[0]) { uniform = false; break; }
-            if (uniform) {
-                for (int i = 0; i < mip.length; i++) mip[i] = new byte[] {blocks[0]};
-                return;
-            }
-            mip[0] = blocks;
-            for (int level = 1, size = 8; level <= 4; level++, size >>= 1) {
-                byte[] prev = mip[level - 1], next = new byte[size * size * size];
-                int width = size * 2;
-                int[] counts = new int[256], touched = new int[8];
-                for (int yy = 0; yy < size; yy++) for (int zz = 0; zz < size; zz++) for (int xx = 0; xx < size; xx++) {
-                    int n = 0, solid = 0, best = 0, bestCount = 0;
-                    for (int dy = 0; dy < 2; dy++) for (int dz = 0; dz < 2; dz++) for (int dx = 0; dx < 2; dx++) {
-                        int id = prev[(((yy * 2 + dy) * width + zz * 2 + dz) * width + xx * 2 + dx)] & 255;
-                        if (id == 0) continue;
-                        solid++;
-                        if (counts[id]++ == 0) touched[n++] = id;
-                        if (counts[id] > bestCount) { best = id; bestCount = counts[id]; }
-                    }
-                    next[(yy * size + zz) * size + xx] = (byte) (solid >= 4 ? best : 0);
-                    for (int i = 0; i < n; i++) counts[touched[i]] = 0;
-                }
-                mip[level] = next;
-            }
+            var result = MipPyramid.build(blocks);
+            full = result.full();
+            mip = result.levels();
         }
     }
 

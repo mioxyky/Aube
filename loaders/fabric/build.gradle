@@ -13,6 +13,7 @@ repositories {
     maven { url = 'https://api.modrinth.com/maven' }
 }
 dependencies {
+    implementation 'dev.aude:terrain:0.1.0'
     minecraft "com.mojang:minecraft:${config.minecraft_version}"
     mappings loom.officialMojangMappings()
     modImplementation "net.fabricmc:fabric-loader:${config.fabric_loader_version}"
@@ -27,9 +28,9 @@ dependencies {
 }
 // Le moteur est partagé entre les trois chargeurs.
 sourceSets.main {
-    java.srcDirs = ['../../src/main/java', '../../src/fabric/java', '../../src/sodium/java']
+    java.srcDirs = ['../../versions/mc1_21_1/common/java', '../../versions/mc1_21_1/fabric/java', '../../versions/mc1_21_1/sodium/java']
 
-    resources.srcDirs = ['../../src/main/resources', '../../src/fabric/resources']
+    resources.srcDirs = ['../../versions/mc1_21_1/common/resources', '../../versions/mc1_21_1/fabric/resources']
 }
 processResources {
     inputs.property 'version', config.mod_version

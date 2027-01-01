@@ -26,8 +26,8 @@ neoForge {
 
 // Le moteur partagé et les événements NeoForge sont compilés ensemble.
 sourceSets.main {
-    java.srcDirs = ['../../src/main/java', '../../src/neoforge/java', '../../src/sodium/java']
-    resources.srcDirs = ['../../src/main/resources', '../../src/neoforge/resources']
+    java.srcDirs = ['../../versions/mc1_21_1/common/java', '../../versions/mc1_21_1/neoforge/java', '../../versions/mc1_21_1/sodium/java']
+    resources.srcDirs = ['../../versions/mc1_21_1/common/resources', '../../versions/mc1_21_1/neoforge/resources']
 }
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
 // Sodium et Reese sont présents uniquement dans le jeu de développement.
@@ -37,6 +37,7 @@ configurations {
     reeseDistribution { transitive = false }
 }
 dependencies {
+    implementation 'dev.aude:terrain:0.1.0'
     sodiumDistribution "maven.modrinth:sodium:${config.sodium_neo_version}"
     reeseDistribution "maven.modrinth:reeses-sodium-options:${config.reeses_neo_version}"
     compileOnly files({ zipTree(configurations.sodiumDistribution.singleFile).matching { include 'META-INF/jarjar/*-mod.jar' }.singleFile })

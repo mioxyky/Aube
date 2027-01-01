@@ -18,10 +18,13 @@ minecraft {
     }
 }
 repositories { mavenCentral() }
-dependencies { minecraft "net.minecraftforge:forge:${config.minecraft_version}-${config.forge_version}" }
+dependencies {
+    implementation 'dev.aude:terrain:0.1.0'
+    minecraft "net.minecraftforge:forge:${config.minecraft_version}-${config.forge_version}"
+}
 sourceSets.main {
-    java.srcDirs = ['../../src/main/java', '../../src/forge/java']
-    resources.srcDirs = ['../../src/main/resources', '../../src/forge/resources']
+    java.srcDirs = ['../../versions/mc1_21_1/common/java', '../../versions/mc1_21_1/forge/java']
+    resources.srcDirs = ['../../versions/mc1_21_1/common/resources', '../../versions/mc1_21_1/forge/resources']
 }
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
 jar {
