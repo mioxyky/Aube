@@ -2,37 +2,36 @@ plugins {
     id 'java'
     id 'net.minecraftforge.gradle' version '[6.0,6.2)'
 }
-
 def config = new Properties()
 rootProject.file('../../gradle.properties').withInputStream { config.load(it) }
 version = "${config.mod_version}+${config.minecraft_version}-forge"
 group = 'dev.aude'
 base { archivesName = config.mod_id }
-java { toolchain.languageVersion = JavaLanguageVersion.of(17) }
-
-// Les noms officiels permettent de garder le code partagé lisible.
+java { toolchain.languageVersion = JavaLanguageVersion.of(21) }
 minecraft {
     mappings channel: 'official', version: config.minecraft_version
     runs {
         client {
-            workingDirectory project.file('run')
+            workingDirectory project.file(project.findProperty('audeRunDir') ?: 'run')
             mods { aude { source sourceSets.main } }
         }
     }
 }
 repositories { mavenCentral() }
-dependencies {
-    minecraft "net.minecraftforge:forge:${config.minecraft_version}-${config.forge_version}"
-}
-
-// Forge ne charge aucune classe spécifique à Fabric ou NeoForge.
+dependencies { minecraft "net.minecraftforge:forge:${config.minecraft_version}-${config.forge_version}" }
 sourceSets.main {
     java.srcDirs = ['../../src/main/java', '../../src/forge/java']
     resources.srcDirs = ['../../src/main/resources', '../../src/forge/resources']
 }
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
 jar {
-    // Forge lit cette version dans le manifeste du JAR.
     manifest.attributes('Implementation-Version': project.version)
+    // Minecraft 1.21.1 utilise les noms officiels en production.
 }
-jar.finalizedBy('reobfJar')
+// Forge doit voir les classes et les ressources comme un seul mod en développement.
+sourceSets.each {
+    def output = layout.buildDirectory.dir("sourcesSets/${it.name}")
+    it.output.resourcesDir = output
+    it.java.destinationDirectory = output
+}
+tasks.named('jar') { duplicatesStrategy = DuplicatesStrategy.EXCLUDE }

@@ -1,16 +1,13 @@
 plugins {
-    id 'fabric-loom' version '1.8.13'
+    id 'fabric-loom' version '1.17.21'
     id 'java'
 }
-
-// Les propriétés à la racine restent la seule source des versions du projet.
 def config = new Properties()
 rootProject.file('../../gradle.properties').withInputStream { config.load(it) }
 version = "${config.mod_version}+${config.minecraft_version}-fabric"
 group = 'dev.aude'
 base { archivesName = config.mod_id }
-java { toolchain.languageVersion = JavaLanguageVersion.of(17) }
-
+java { toolchain.languageVersion = JavaLanguageVersion.of(21) }
 repositories {
     mavenCentral()
     maven { url = 'https://api.modrinth.com/maven' }
@@ -20,20 +17,18 @@ dependencies {
     mappings loom.officialMojangMappings()
     modImplementation "net.fabricmc:fabric-loader:${config.fabric_loader_version}"
     modImplementation "net.fabricmc.fabric-api:fabric-api:${config.fabric_api_version}"
-    // Sodium est chargé dans le jeu de développement sans être inclus dans Aude.
-    modCompileOnly "maven.modrinth:sodium:${config.sodium_version}"
-    modLocalRuntime "maven.modrinth:sodium:${config.sodium_version}"
     modCompileOnly "maven.modrinth:modmenu:${config.modmenu_version}"
     modLocalRuntime "maven.modrinth:modmenu:${config.modmenu_version}"
-    // Activer les shaders de test avec -PwithIris=true.
-    if (project.findProperty('withIris') == 'true') {
-        modLocalRuntime "maven.modrinth:iris:${config.iris_version}"
-    }
-}
+    modCompileOnly "maven.modrinth:sodium:${config.sodium_fabric_version}"
+    modLocalRuntime "maven.modrinth:sodium:${config.sodium_fabric_version}"
+    modLocalRuntime "maven.modrinth:iris:${config.iris_fabric_version}"
+    modLocalRuntime "maven.modrinth:reeses-sodium-options:${config.reeses_fabric_version}"
 
-// Fabric compile le moteur partagé et son intégration uniquement.
+}
+// Le moteur est partagé entre les trois chargeurs.
 sourceSets.main {
-    java.srcDirs = ['../../src/main/java', '../../src/fabric/java']
+    java.srcDirs = ['../../src/main/java', '../../src/fabric/java', '../../src/sodium/java']
+
     resources.srcDirs = ['../../src/main/resources', '../../src/fabric/resources']
 }
 processResources {
@@ -41,12 +36,13 @@ processResources {
     filesMatching('fabric.mod.json') { expand(version: config.mod_version) }
 }
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
-
-// Un dossier séparé permet de tester sans toucher aux mondes de développement habituels.
 if (project.hasProperty('audeRunDir')) {
-    loom {
-        runs {
-            client { runDir project.property('audeRunDir').toString() }
-        }
-    }
+    loom { runs { client { runDir project.property('audeRunDir').toString() } } }
 }
+if (project.hasProperty('audeQuickWorld')) {
+    loom { runs { client {
+        programArg '--quickPlaySingleplayer'
+        programArg project.property('audeQuickWorld').toString()
+    } } }
+}
+ apply from: 'iris-dev.gradle'

@@ -36,7 +36,8 @@ public final class ClientChunkEvents {
     @SubscribeEvent
     public static void onRender(RenderLevelStageEvent event) {
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_SOLID_BLOCKS) {
-            LodRenderer.render(event.getPoseStack(), event.getCamera(), event.getFrustum());
+            LodRenderer.render(event.getPoseStack(), com.mojang.blaze3d.systems.RenderSystem.getProjectionMatrix(),
+                    event.getCamera(), event.getFrustum());
         }
     }
 
@@ -50,4 +51,12 @@ public final class ClientChunkEvents {
 
     @SubscribeEvent
     public static void onDisconnect(ClientPlayerNetworkEvent.LoggingOut event) { ClientLodCache.clear(); }
+
+    @SubscribeEvent
+    public static void onFog(net.minecraftforge.client.event.ViewportEvent.RenderFog event) {
+        if (dev.aude.lod.FogPolicy.extend(event.getCamera(), event.getMode(), event.getType(), event.getFarPlaneDistance())) {
+            event.setFarPlaneDistance(dev.aude.lod.FogPolicy.FAR);
+            event.setCanceled(true);
+        }
+    }
 }

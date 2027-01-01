@@ -1,0 +1,118 @@
+// Adaptation des sélecteurs Iris remappés par Loom pour le client de développement.
+buildscript {
+    repositories { mavenCentral() }
+    dependencies { classpath 'org.ow2.asm:asm-tree:9.8' }
+}
+
+import org.objectweb.asm.ClassReader
+import org.objectweb.asm.ClassWriter
+import org.objectweb.asm.Type
+import org.objectweb.asm.tree.ClassNode
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
+import java.util.zip.ZipEntry
+
+def irisRuntime = sourceSets.main.runtimeClasspath.filter { it.name.startsWith('iris-') }
+def patchedIris = layout.buildDirectory.file('generated/iris-dev/iris-dev.jar')
+def prepareIris = tasks.register('prepareIrisDev') {
+    inputs.files(irisRuntime)
+    inputs.files(sourceSets.main.compileClasspath.filter { it.name.startsWith('minecraft-merged') && it.name.endsWith('.jar') })
+    outputs.file(patchedIris)
+    doLast {
+        def minecraft = sourceSets.main.compileClasspath.files.find {
+            it.name.startsWith('minecraft-merged') && it.name.endsWith('.jar')
+        }
+        if (minecraft == null) throw new GradleException('JAR Minecraft nommé introuvable')
+        def output = patchedIris.get().asFile
+        output.parentFile.mkdirs()
+        new ZipFile(minecraft).withCloseable { mc ->
+            def methods = [:]
+            def targetMethods = { String name ->
+                methods.computeIfAbsent(name) {
+                    def entry = mc.getEntry(name + '.class')
+                    if (entry == null) return [:]
+                    def node = new ClassNode()
+                    new ClassReader(mc.getInputStream(entry).bytes).accept(node, ClassReader.SKIP_CODE)
+                    node.methods.groupBy { it.name }.collectEntries { key, values -> [(key): values.collect { it.desc }.unique()] }
+                }
+            }
+            new ZipFile(irisRuntime.singleFile).withCloseable { zip ->
+                new ZipOutputStream(new FileOutputStream(output)).withCloseable { out ->
+                    zip.entries().each { entry ->
+                        byte[] data = zip.getInputStream(entry).withCloseable { it.bytes }
+                        if (entry.name.endsWith('.class')) {
+                            def node = new ClassNode()
+                            new ClassReader(data).accept(node, 0)
+                            def annotations = (node.invisibleAnnotations ?: []) + (node.visibleAnnotations ?: [])
+                            def mixin = annotations.find { it.desc == 'Lorg/spongepowered/asm/mixin/Mixin;' }
+                            if (mixin != null) {
+                                def targets = []
+                                def values = mixin.values ?: []
+                                for (int i = 0; i < values.size(); i += 2) {
+                                    if (values[i] == 'value') targets.addAll(values[i + 1].collect { ((Type) it).internalName })
+                                    if (values[i] == 'targets') targets.addAll(values[i + 1].collect { it.replace('.', '/') })
+                                }
+                                node.methods.each { method ->
+                                    ((method.invisibleAnnotations ?: []) + (method.visibleAnnotations ?: [])).each { annotation ->
+                                        if (annotation.desc.startsWith('Lorg/spongepowered/asm/mixin/injection/') && annotation.values != null) {
+                                            int index = annotation.values.indexOf('method')
+                                            if (index >= 0) {
+                                                def selectors = annotation.values[index + 1]
+                                                if (selectors instanceof List) {
+                                                    def expanded = []
+                                                    selectors.each { String selector ->
+                                                        def name = selector.substring(selector.lastIndexOf(';') + 1)
+                                                        if (!selector.contains('(') && name ==~ /[a-zA-Z_$][a-zA-Z0-9_$]*/) {
+                                                            def descs = targets.collectMany { target -> targetMethods(target)[name] ?: [] }.unique()
+                                                            if (descs) descs.each { expanded.add(selector + it) }
+                                                            else expanded.add(selector)
+                                                        } else expanded.add(selector)
+                                                    }
+                                                    annotation.values[index + 1] = expanded
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                def writer = new ClassWriter(0)
+                                node.accept(writer)
+                                data = writer.toByteArray()
+                            }
+                        }
+                        out.putNextEntry(new ZipEntry(entry.name))
+                        out.write(data)
+                        out.closeEntry()
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Loom ne place pas toujours les bibliothèques imbriquées sur le classpath de développement.
+def libraryNames = ['jcpp-1.4.14.jar', 'glsl-transformer-3.0.0-pre3.jar', 'antlr4-runtime-4.13.1.jar']
+def libraryDir = layout.buildDirectory.dir('generated/iris-dev/libraries')
+def prepareLibraries = tasks.register('prepareIrisLibraries') {
+    inputs.files(irisRuntime)
+    outputs.dir(libraryDir)
+    doLast {
+        def directory = libraryDir.get().asFile
+        directory.mkdirs()
+        new ZipFile(irisRuntime.singleFile).withCloseable { zip ->
+            libraryNames.each { name ->
+                def entry = zip.getEntry('META-INF/jars/' + name)
+                if (entry == null) throw new GradleException('Bibliothèque Iris absente : ' + name)
+                new File(directory, name).withOutputStream { out ->
+                    zip.getInputStream(entry).withCloseable { input -> out << input }
+                }
+            }
+        }
+    }
+}
+
+tasks.named('runClient') {
+    dependsOn prepareIris, prepareLibraries
+    classpath = classpath.filter { !it.name.startsWith('iris-') }
+            .plus(files(patchedIris))
+            .plus(files(libraryNames.collect { libraryDir.get().file(it).asFile }))
+}

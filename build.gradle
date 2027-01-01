@@ -1,17 +1,24 @@
-plugins {
-    id 'base'
-}
+plugins { id 'base' }
 
-// Les compilations sont séparées pour éviter de mélanger les outils des chargeurs.
-['fabric', 'forge'].each { loader ->
-    tasks.register("build${loader.capitalize()}", GradleBuild) {
+// Fabric utilise son propre wrapper pour la version de Loom requise par Sodium.
+def windows = System.getProperty('os.name').toLowerCase().contains('windows')
+['build': 'buildFabric', 'runClient': 'runFabric'].each { action, taskName ->
+    tasks.register(taskName, Exec) {
+        group = action == 'build' ? 'build' : 'application'
+        workingDir file('loaders/fabric')
+        commandLine(windows ? ['cmd', '/c', 'gradlew.bat', action] : ['sh', './gradlew', action])
+    }
+}
+[Forge: 'forge', NeoForge: 'neoforge'].each { name, loader ->
+    tasks.register("build${name}", GradleBuild) {
         group = 'build'
-        description = "Compile le mod pour ${loader}."
         dir = file("loaders/${loader}")
         tasks = ['build']
     }
+    tasks.register("run${name}", GradleBuild) {
+        group = 'application'
+        dir = file("loaders/${loader}")
+        tasks = ['runClient']
+    }
 }
-
-tasks.named('build') {
-    dependsOn 'buildFabric', 'buildForge'
-}
+tasks.named('build') { dependsOn 'buildFabric', 'buildForge', 'buildNeoForge' }

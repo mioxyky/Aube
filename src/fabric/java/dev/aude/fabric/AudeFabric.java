@@ -19,8 +19,8 @@ public final class AudeFabric implements ClientModInitializer {
     public void onInitializeClient() {
         Aude.initialize();
         // Cet événement permet à Fabric et aux moteurs de rendu comme Sodium de coopérer.
-        WorldRenderEvents.BEFORE_ENTITIES.register(context ->
-                LodRenderer.render(context.matrixStack(), context.camera(), context.frustum()));
+        WorldRenderEvents.AFTER_ENTITIES.register(context ->
+                LodRenderer.render(context.positionMatrix(), context.projectionMatrix(), context.camera(), context.frustum()));
         var optionsKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
                 "key.aude.options", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_F8, "key.categories.aude"));
         ClientTickEvents.END_CLIENT_TICK.register(client -> {

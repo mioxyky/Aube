@@ -36,7 +36,7 @@ public final class AudeOptionsScreen extends Screen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
-        renderBackground(graphics);
+        renderBackground(graphics, mouseX, mouseY, delta);
         graphics.drawCenteredString(font, title, width / 2, height / 4 - 24, 0xFFFFFF);
         super.render(graphics, mouseX, mouseY, delta);
     }

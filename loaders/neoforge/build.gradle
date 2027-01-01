@@ -1,0 +1,50 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.152'
+}
+
+def config = new Properties()
+rootProject.file('../../gradle.properties').withInputStream { config.load(it) }
+version = "${config.mod_version}+${config.minecraft_version}-neoforge"
+group = 'dev.aude'
+base { archivesName = config.mod_id }
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+neoForge {
+    version = config.neo_version
+    runs {
+        client {
+            client()
+            if (project.hasProperty('audeQuickWorld')) programArguments.addAll('--quickPlaySingleplayer', project.property('audeQuickWorld').toString())
+            if (project.hasProperty('audeRunDir')) gameDirectory = project.file(project.property('audeRunDir'))
+        }
+    }
+    mods {
+        aude { sourceSet(sourceSets.main) }
+    }
+}
+
+// Le moteur partagé et les événements NeoForge sont compilés ensemble.
+sourceSets.main {
+    java.srcDirs = ['../../src/main/java', '../../src/neoforge/java', '../../src/sodium/java']
+    resources.srcDirs = ['../../src/main/resources', '../../src/neoforge/resources']
+}
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+// Sodium et Reese sont présents uniquement dans le jeu de développement.
+repositories { maven { url = 'https://api.modrinth.com/maven' } }
+configurations {
+    sodiumDistribution { transitive = false }
+    reeseDistribution { transitive = false }
+}
+dependencies {
+    sodiumDistribution "maven.modrinth:sodium:${config.sodium_neo_version}"
+    reeseDistribution "maven.modrinth:reeses-sodium-options:${config.reeses_neo_version}"
+    compileOnly files({ zipTree(configurations.sodiumDistribution.singleFile).matching { include 'META-INF/jarjar/*-mod.jar' }.singleFile })
+}
+// NeoForge découvre les mods et leurs dépendances JarJar depuis le dossier mods.
+def prepareDevMods = tasks.register('prepareDevMods', Copy) {
+    from configurations.sodiumDistribution
+    from configurations.reeseDistribution
+    into project.file("${project.findProperty('audeRunDir') ?: 'run'}/mods")
+}
+tasks.matching { it.name == 'runClient' }.configureEach { dependsOn prepareDevMods }

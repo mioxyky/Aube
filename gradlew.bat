@@ -26,14 +26,13 @@
 @rem Set local scope for the variables with windows NT shell
 if "%OS%"=="Windows_NT" setlocal
 
-@rem Aude 1.20 utilise Java 17 avec Gradle 8.10.2.
-@rem AUDE_JAVA_HOME permet de choisir un autre JDK 17 si necessaire.
+@rem Aude 1.21.1 utilise Java 21.
+@rem AUDE_JAVA_HOME permet de choisir un autre JDK 21.
 if defined AUDE_JAVA_HOME (
     set "JAVA_HOME=%AUDE_JAVA_HOME%"
-) else if exist "%ProgramFiles%\Java\jdk-17\bin\java.exe" (
-    set "JAVA_HOME=%ProgramFiles%\Java\jdk-17"
+) else if exist "%ProgramFiles%\Java\jdk-21.0.12.1\bin\java.exe" (
+    set "JAVA_HOME=%ProgramFiles%\Java\jdk-21.0.12.1"
 )
-
 set DIRNAME=%~dp0
 if "%DIRNAME%"=="" set DIRNAME=.
 @rem This is normally unused
